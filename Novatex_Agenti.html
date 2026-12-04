@@ -1390,6 +1390,8 @@ body[data-tab="zmap"] #zEmpty{padding:48px 20px}
 .zbar .seg{flex:1;background:rgba(255,255,255,.92);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:0;box-shadow:var(--e2)}
 .zbar .seg.mini{margin-top:0}
 .zbar .seg.mini button{min-height:40px;font-size:14px}
+.zactm{margin-top:8px;background:rgba(255,255,255,.92);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:0;box-shadow:var(--e2)}
+.zactm button{min-height:38px;font-size:13.5px}
 .zbar select{width:auto;min-height:46px;padding:8px 34px 8px 14px;font-size:14.5px;border:0;border-radius:13px;box-shadow:var(--e2);background-color:rgba(255,255,255,.95);margin-left:auto}
 .zchips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:2px;margin:-2px}
 .zchips::-webkit-scrollbar{display:none}
@@ -2305,6 +2307,7 @@ html.dev-tablet .prgrid,html.dev-desktop .prgrid{grid-template-columns:repeat(au
             <div class="seg mini" id="zSett"></div>
             <select id="zAnno" aria-label="Anno"></select>
           </div>
+          <div class="seg mini zactm" id="zActM" role="group" aria-label="Confronto con il 2026" hidden><button data-v="pp">Pari periodo</button><button data-v="tot">Tutto il 2026</button></div>
           <div class="zchips" id="zChips">
             <button data-l="attivi" class="on" aria-pressed="true"><i style="background:#00893d;color:#00893d"></i>Attivi <b id="zcA">0</b></button>
             <button data-l="persi" class="on" aria-pressed="true"><i style="background:#c2372a;color:#c2372a"></i>Persi <b id="zcP">0</b></button>
@@ -3549,7 +3552,7 @@ window.NVX_I18N_PAT=window.NVX_I18N_PAT.concat([
 var FIREBASE_CONFIG = {"apiKey": "AIzaSyBTwyEhNCZmOiO33F1jmDXStaMYd8MVoeY", "authDomain": "novatex-agenti.firebaseapp.com", "projectId": "novatex-agenti", "storageBucket": "novatex-agenti.firebasestorage.app", "messagingSenderId": "26229274510", "appId": "1:26229274510:web:cf0dba302e5ddb2d9916df"};
 var FIREBASE_EMULATOR = null;
 /*__FIREBASE_END__*/
-var APP_VERSION = '2026.12-u15';
+var APP_VERSION = '2026.12-u16';
 if(window.NVXI18N) NVXI18N.init();
 
 var $ = function(id){ return document.getElementById(id); };
@@ -5529,6 +5532,8 @@ function trendOf(c,rif){
    il giorno è contato sulla campagna (Year), quindi un ordine 2027 fatto a dicembre 2026 vale «dicembre dell'anno prima».
    Le viste normali e le promo restano sul 2026. */
 var ACT_ANNO=2027, ACT_BASE=2026, ACT_GRIGIO='#9aa0a6', ACT_NERO='#1d1d1b', ACT_R=7, ZACT=null;
+/* v5.21: confronto scelto dall'agente, come nella console: 'pp' pari periodo, 'tot' tutto il 2026 */
+var ZACTM='pp'; try{ if(localStorage.getItem('nvx_zactm')==='tot') ZACTM='tot'; }catch(e){}
 var ACT_MESI=['gennaio','febbraio','marzo','aprile','maggio','giugno','luglio','agosto','settembre','ottobre','novembre','dicembre'];
 function rifDi(s){ var a=anniDi(s); for(var i=0;i<a.length;i++) if(a[i]<=ACT_BASE) return a[i]; return a[0]; }
 function actDisp(s){ return anniDi(s).indexOf(ACT_BASE)!==-1; }
@@ -5541,9 +5546,9 @@ function actPins(s){
   var agri5=s==='agri'&&ZD._agri5, okC=function(C){ return !agri5 || !!NVX_CATN[catKey(C)]; };
   var buy=function(pa){ return !!(pa&&(pa.r>0||pa.q>0)); };
   var ppOk=!!info.data && (S.clienti||[]).some(function(c){ return (c.od||[]).some(function(x){ return x[0]===B; }); });
-  var modo=ppOk?'pp':'tot', inFile=(info.maxMd!==null&&info.maxMd!==undefined&&info.maxMd!==0);
+  var modo=(ppOk&&ZACTM!=='tot')?'pp':'tot', inFile=(info.maxMd!==null&&info.maxMd!==undefined&&info.maxMd!==0);
   var cut=inFile?info.maxMd:actOggiMd();
-  var Z=ZACT={modo:modo,cut:cut,inFile:inFile,data:!!info.data,nA:0,nG:0,nP:0,nN:0,rA:0,qA:0,r26:0,q26:0};
+  var Z=ZACT={modo:modo,ppOk:ppOk,cut:cut,inFile:inFile,data:!!info.data,nA:0,nG:0,nP:0,nN:0,rA:0,qA:0,r26:0,q26:0};
   (S.clienti||[]).forEach(function(c){
     var pa26=c.pa[B]||{r:0,q:0}, pa27=c.pa[A]||{r:0,q:0}, ha26=buy(c.pa[B]), ha27=buy(c.pa[A]);
     var st26=ha26?(trendOf(c,B)==='giu'?'giu':'ok'):'perso';
@@ -5602,6 +5607,8 @@ function zActLabels(act){
   set('attivi',act?'Già nel '+ACT_ANNO:'Attivi','#00893d','zcA'); set('persi',act?'Non ancora':'Persi',act?ACT_GRIGIO:'#c2372a','zcP');
   var fa=$('zF').querySelector('[data-v="attivi"]'), fp=$('zF').querySelector('[data-v="persi"]');
   if(fa) fa.textContent=act?'Già nel '+ACT_ANNO:'Attivi'; if(fp) fp.textContent=act?'Non ancora':'Persi';
+  var am=$('zActM'); if(am){ var vis=!!(act&&ZACT&&ZACT.ppOk); am.hidden=!vis;
+    [].forEach.call(am.querySelectorAll('button'),function(b){ var on=b.dataset.v===(ZACT&&ZACT.modo||'pp'); b.classList.toggle('on',on); b.setAttribute('aria-pressed',on?'true':'false'); }); }
   var lg=$('zLeg'); if(!lg) return; if(_zLegOrig===null) _zLegOrig=lg.innerHTML;
   var dot=function(bg,bd){ return '<i style="background:'+bg+(bd?';box-shadow:inset 0 0 0 2px '+bd:'')+'"></i>'; };
   lg.innerHTML=act?('<span>'+dot('#00893d')+'Già comprato nel '+ACT_ANNO+', in crescita o stabile</span><span>'+dot('#e0a712')+'Già comprato, in calo (≥10%)</span>'+
@@ -5642,6 +5649,9 @@ function zonaRender(){
   if(_curTab==='promo' && typeof promoRender==='function') promoRender();
 }
 $('zAnno').onchange=function(){ ZVISTA=this.value; buildPins(); if(zmap) drawMap(); renderList(); };
+$('zActM').onclick=function(e){ var b=e.target.closest('button'); if(!b||b.dataset.v===ZACTM) return; ZACTM=b.dataset.v;
+  try{ localStorage.setItem('nvx_zactm',ZACTM); }catch(_){}
+  buildPins(); if(zmap) drawMap(); renderList(); };
 $('zChips').querySelectorAll('button').forEach(function(b){ b.onclick=function(){ zLayers[b.dataset.l]=!zLayers[b.dataset.l]; b.classList.toggle('on',!!zLayers[b.dataset.l]); b.setAttribute('aria-pressed',zLayers[b.dataset.l]?'true':'false'); zDirty=true; if(zmap) drawMap(); }; });
 function zuMaybe(){ if(ZPEND && ZD && !_zuShown[ZPEND.m.gen]) setTimeout(zuOpen,350); }
 onShowHooks.zmap=function(){ zuMaybe(); if(!ZD) return; setTimeout(function(){ if(zDirty||!zmap) drawMap(); else { zmap.invalidateSize(); focusPin(); } },30); };

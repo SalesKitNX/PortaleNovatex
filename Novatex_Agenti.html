@@ -3552,7 +3552,7 @@ window.NVX_I18N_PAT=window.NVX_I18N_PAT.concat([
 var FIREBASE_CONFIG = {"apiKey": "AIzaSyBTwyEhNCZmOiO33F1jmDXStaMYd8MVoeY", "authDomain": "novatex-agenti.firebaseapp.com", "projectId": "novatex-agenti", "storageBucket": "novatex-agenti.firebasestorage.app", "messagingSenderId": "26229274510", "appId": "1:26229274510:web:cf0dba302e5ddb2d9916df"};
 var FIREBASE_EMULATOR = null;
 /*__FIREBASE_END__*/
-var APP_VERSION = '2026.12-u16';
+var APP_VERSION = '2026.12-u17';
 if(window.NVXI18N) NVXI18N.init();
 
 var $ = function(id){ return document.getElementById(id); };
@@ -6341,7 +6341,7 @@ var _ord=null;
 var ORD_CAMPI=[
   ['rag','Ragione sociale','text',1,'organization'],['piva','Partita IVA','text',0,''],['cf','Codice fiscale','text',0,''],
   ['via','Indirizzo sede','text',1,'street-address'],['cap','CAP','text',1,'postal-code'],['comune','Comune','text',1,'address-level2'],['prov','Provincia','text',1,''],
-  ['consegna','Indirizzo di consegna (se diverso)','text',0,''],['tel','Telefono','tel',0,'tel'],['email','Email','email',0,'email'],
+  ['presso','Consegna presso (ragione sociale, se diversa)','text',0,''],['consegna','Indirizzo di consegna (se diverso)','text',0,''],['tel','Telefono','tel',0,'tel'],['email','Email','email',0,'email'],
   ['pec','PEC','email',0,''],['sdi','Codice SDI','text',0,''],['ref','Referente','text',0,'name']];
 function ordAnagKey(){ return 'nvx_anag_'+curUid(); }
 function ordNorm(s){ return String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,' ').trim(); }
@@ -6359,7 +6359,7 @@ function ordClose(){ var d=$('ordDlg'); d.classList.remove('show'); setTimeout(f
 function ordTipoLab(t){ return t==='cliente'?'Cliente già servito':(t==='potenziale'?'Potenziale: anagrafica da creare':(t==='anag'?'Anagrafica già inserita da te':'Nuovo cliente: anagrafica da creare')); }
 function ordNuovo(){ return _ord.tipo!=='cliente'; }
 function ordRender(){
-  var o=_ord.o, h='<div class="cd-h"><div style="min-width:0"><h3 id="ordT">Ordine per l’ufficio</h3><div class="cd-a">'+o.righe.length+' righe · '+o.bancali+' bancali · ordine di '+esc(o.mese)+' · '+fmtEurC(o.tot)+' IVA esclusa</div></div>'+
+  var o=_ord.o, h='<div class="cd-h"><div style="min-width:0"><h3 id="ordT">Ordine per l’ufficio</h3><div class="cd-a">'+o.righe.length+' righe · '+o.bancali+' bancali · '+fmtEurC(o.tot)+' IVA esclusa</div></div>'+
     '<button class="cd-x" id="ordX" aria-label="Chiudi"><svg class="i"><use href="#i-x"/></svg></button></div>';
   h+='<div class="cd-sec">Per quale cliente</div>';
   if(!_ord.tipo){
@@ -6371,7 +6371,7 @@ function ordRender(){
     if(!n) h+='<p class="cd-info" style="margin-top:8px">L’ufficio ha già i suoi dati: basta la ragione sociale. Completa solo se cambia qualcosa (consegna, referente).</p>';
     else h+='<p class="cd-info" style="margin-top:8px">Servono i campi con l’asterisco e almeno uno tra PEC e codice SDI, così l’ufficio può creare l’anagrafica.</p>';
     h+='<div class="ord-f">'+ORD_CAMPI.map(function(c){ var req=c[3]&&(n||c[0]==='rag') || (n&&c[0]==='piva'), v=_ord.campi[c[0]]||'', er=_ord.err[c[0]];
-      var wide=['rag','via','consegna','email','pec'].indexOf(c[0])!==-1;
+      var wide=['rag','via','presso','consegna','email','pec'].indexOf(c[0])!==-1;
       return '<label class="'+(wide?'w':'')+(er?' er':'')+'"><span>'+c[1]+(req?' *':'')+'</span><input data-of="'+c[0]+'" type="'+c[2]+'" value="'+esc(v)+'"'+(c[4]?' autocomplete="'+c[4]+'"':'')+(c[0]==='prov'?' maxlength="2"':'')+(c[0]==='cap'?' inputmode="numeric" maxlength="5"':'')+(c[0]==='piva'?' inputmode="numeric" maxlength="13"':'')+'>'+(er?'<em>'+esc(er)+'</em>':'')+'</label>'; }).join('')+'</div>';
   }
   h+='<div class="cd-sec"><label for="ordNote">Note per l’ufficio</label></div><textarea id="ordNote" class="cd-note" rows="3" placeholder="Data di consegna, orari, richieste particolari…">'+esc(_ord.note)+'</textarea>';
@@ -6450,26 +6450,43 @@ function ordPdf(o,c,tipo,note,num){
   S(GREEN); doc.setLineWidth(0.7); doc.line(M,22,W-M,22); doc.setLineWidth(0.2);
   y=30; fd(15,true); T(INK); doc.text('Proposta d’ordine',M,y);
   ft(8.2,true); T(INK); R('N. '+num,W-M,y-3.2); ft(7.6); T(MUTE); R(oggi,W-M,y+0.6);
-  ft(7.6); T(MUTE); doc.text('Ordine di '+o.mese+' · prezzi IVA esclusa, franco destino, contributo Polieco escluso',M,y+5);
+  ft(7.6); T(MUTE); doc.text('Prezzi IVA esclusa, franco destino, contributo Polieco escluso',M,y+5);
   y+=9;
 
   /* ---- riquadri: chi trasmette / cliente (righe accorpate) ---- */
   var pr=PROFILE||{}, n=tipo!=='cliente', j=function(a){ return a.filter(function(x){ return String(x||'').trim(); }).join(' · '); };
   var sede=[c.via,[c.cap,c.comune].filter(Boolean).join(' ')+(c.prov?' ('+c.prov+')':'')].filter(function(x){ return String(x||'').trim(); }).join(', ');
   var cl=[['Sede',sede],['Fiscale',j([c.piva?'P.IVA '+c.piva:'',c.cf?'C.F. '+c.cf:''])],['Fatturazione',j([c.pec?'PEC '+c.pec:'',c.sdi?'SDI '+String(c.sdi).toUpperCase():''])],
-          ['Contatti',j([c.tel,c.email])],['Referente',c.ref],['Consegna',c.consegna]].filter(function(r){ return String(r[1]||'').trim(); });
+          ['Contatti',j([c.tel,c.email])],['Referente',c.ref]].filter(function(r){ return String(r[1]||'').trim(); });
   var tr=[['Email',pr.email],['Telefono',pr.telefono],['Agente',pr.agente]].filter(function(r){ return String(r[1]||'').trim(); });
-  var LH=3.7, bh=11.5+Math.max(cl.length,tr.length)*LH+(1.5), bw=(CW-5)/2;
+  var LH=3.7, bw=(CW-5)/2;
+  /* ogni valore va a capo invece di essere tagliato (al massimo 2 righe) */
+  ft(7.6); var wrap=function(L){ return L.map(function(r){ var t=doc.splitTextToSize(clean(r[1]),bw-27); if(t.length>2){ t=t.slice(0,2); t[1]=cut(t[1]+'…',bw-27); } return [r[0],t]; }); };
+  cl=wrap(cl); tr=wrap(tr);
+  var nl=function(L){ return L.reduce(function(s0,r){ return s0+r[1].length; },0); };
+  var bh=11.5+Math.max(nl(cl),nl(tr))*LH+(1.5);
   function box(x,tit,nome,list,badge){
     F(SUNK); S(LINE); doc.roundedRect(x,y,bw,bh,1.8,1.8,'FD');
     ft(6.6,true); T(GREEN); doc.text(tit.toUpperCase(),x+4,y+4.6);
     if(badge){ ft(6.4,true); var tw=doc.getTextWidth(badge[0])+4.4; F(badge[1]); doc.roundedRect(x+bw-4-tw,y+1.9,tw,3.9,1.2,1.2,'F'); T(badge[2]); doc.text(badge[0],x+bw-4-tw/2,y+4.6,{align:'center'}); }
     ft(9.4,true); T(INK); doc.text(cut(clean(nome),bw-8),x+4,y+9.4);
-    var yy=y+13.4; list.forEach(function(r){ ft(6.8); T(MUTE); doc.text(r[0],x+4,yy); ft(7.6); T(TXT); doc.text(cut(r[1],bw-27),x+23,yy); yy+=LH; });
+    var yy=y+13.4; list.forEach(function(r){ ft(6.8); T(MUTE); doc.text(r[0],x+4,yy); ft(7.6); T(TXT); r[1].forEach(function(t){ doc.text(t,x+23,yy); yy+=LH; }); });
   }
   box(M,'Trasmesso da',agentDisplayName(),tr,null);
   box(M+bw+5,'Cliente',c.rag||'',cl,n?[tipo==='potenziale'?'Potenziale · anagrafica da creare':'Nuovo cliente · anagrafica da creare','#FFF1D6','#8A5300']:['Cliente già servito','#E2F2E7','#00692F']);
-  y+=bh+5;
+  y+=bh+4;
+  /* consegna: riquadro a tutta larghezza, indirizzo per intero */
+  var cPr=String(c.presso||'').trim(), cIn=String(c.consegna||'').trim();
+  if(cPr||cIn){
+    ft(7.6); var cLn=cIn?doc.splitTextToSize(clean(cIn),CW-30):[]; if(cLn.length>3) cLn=cLn.slice(0,3);
+    var ch=6.2+(cPr?4.6:0)+cLn.length*LH+1.2;
+    F('#FFFFFF'); S(GREEN); doc.setLineWidth(0.35); doc.roundedRect(M,y,CW,ch,1.8,1.8,'FD'); doc.setLineWidth(0.2);
+    ft(6.6,true); T(GREEN); doc.text('CONSEGNA',M+4,y+4.4);
+    var cy=y+4.4;
+    if(cPr){ cy+=4.6; ft(6.8); T(MUTE); doc.text('Presso',M+4,cy); ft(8.6,true); T(INK); doc.text(cut(clean(cPr),CW-30),M+23,cy); }
+    cLn.forEach(function(t,ii){ cy+=LH+(ii===0&&cPr?0.4:0); if(ii===0){ ft(6.8); T(MUTE); doc.text('Indirizzo',M+4,cy); } ft(7.6); T(TXT); doc.text(t,M+23,cy); });
+    y+=ch+4;
+  } else y+=1;
 
   /* ---- spazio per la tabella: tutto su una pagina, righe più strette se servono ---- */
   var righe=o.righe.slice().sort(function(a,b){ return a.cat.localeCompare(b.cat); });
